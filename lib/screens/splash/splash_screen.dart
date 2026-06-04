@@ -130,7 +130,7 @@ class _SplashScreenState extends State<SplashScreen>
               child: FadeTransition(
                 opacity: _textFade,
                 child: const Text(
-                  'Waste Tracker',
+                  'Swachh Bharat',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 28,

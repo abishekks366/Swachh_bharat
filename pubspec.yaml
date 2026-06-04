@@ -1,5 +1,5 @@
-name: waste_tracker_iot
-description: "IoT Smart Waste Bin Monitoring System"
+name: swachh_bharat
+description: "Swachh Bharat - Smart Waste Bin Monitoring System"
 publish_to: 'none'
 version: 1.0.0+1
 

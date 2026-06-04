@@ -110,7 +110,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Text('Waste Tracker',
+                  const Text('Swachh Bharat',
                     style: TextStyle(color: Colors.white, fontSize: 24,
                         fontWeight: FontWeight.bold, letterSpacing: 1)),
                   const SizedBox(height: 6),

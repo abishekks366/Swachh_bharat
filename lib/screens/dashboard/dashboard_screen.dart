@@ -30,7 +30,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0F0F1A),
       appBar: AppBar(
-        title: const Text('Waste Tracker'),
+        title: const Text('Swachh Bharat'),
         backgroundColor: const Color(0xFF1A1A2E),
         automaticallyImplyLeading: false,
         actions: [

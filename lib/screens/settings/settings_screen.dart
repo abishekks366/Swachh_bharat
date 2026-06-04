@@ -590,7 +590,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Waste Tracker IoT',
+          const Text('Swachh Bharat',
               style: TextStyle(
                   color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),

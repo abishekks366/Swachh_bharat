@@ -18,7 +18,7 @@ class WasteTrackerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => BinProvider()),
       ],
       child: MaterialApp(
-        title: 'Waste Tracker IoT',
+        title: 'Swachh Bharat',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
