@@ -1,0 +1,311 @@
+import 'package:flutter/material.dart';
+import 'package:fl_chart/fl_chart.dart';
+import '../../models/bin_model.dart';
+import '../../core/theme/app_theme.dart';
+
+class BinDetailScreen extends StatefulWidget {
+  final BinModel bin;
+  const BinDetailScreen({super.key, required this.bin});
+
+  @override
+  State<BinDetailScreen> createState() => _BinDetailScreenState();
+}
+
+class _BinDetailScreenState extends State<BinDetailScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _gaugeController;
+  late Animation<double> _gaugeAnim;
+
+  // Dummy hourly history data
+  final List<double> _hourlyData = [12, 25, 38, 45, 52, 60, 68, 75, 80, 85, 88, 92];
+
+  @override
+  void initState() {
+    super.initState();
+    _gaugeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    _gaugeAnim = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _gaugeController, curve: Curves.easeOut),
+    );
+    _gaugeController.forward();
+  }
+
+  @override
+  void dispose() {
+    _gaugeController.dispose();
+    super.dispose();
+  }
+
+  Color get _statusColor {
+    if (widget.bin.fillLevel >= 80) return AppTheme.fullColor;
+    if (widget.bin.fillLevel >= 50) return AppTheme.fillingColor;
+    return AppTheme.emptyColor;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0F0F1A),
+      appBar: AppBar(
+        title: Text(widget.bin.id),
+        backgroundColor: const Color(0xFF1A1A2E),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+          onPressed: () => Navigator.pop(context),
+        ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: _statusColor.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              widget.bin.status,
+              style: TextStyle(
+                  color: _statusColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildGaugeCard(),
+            const SizedBox(height: 16),
+            _buildInfoCards(),
+            const SizedBox(height: 16),
+            _buildChartCard(),
+            const SizedBox(height: 16),
+            _buildAlertToggle(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGaugeCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A2E),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _statusColor.withOpacity(0.2)),
+      ),
+      child: Column(children: [
+        const Text('Fill Level',
+            style: TextStyle(color: Colors.white54, fontSize: 12, letterSpacing: 0.5)),
+        const SizedBox(height: 16),
+        AnimatedBuilder(
+          animation: _gaugeAnim,
+          builder: (_, __) {
+            final animatedLevel = widget.bin.fillLevel * _gaugeAnim.value;
+            return SizedBox(
+              height: 160,
+              child: Stack(alignment: Alignment.center, children: [
+                SizedBox(
+                  width: 160, height: 160,
+                  child: CircularProgressIndicator(
+                    value: animatedLevel / 100,
+                    strokeWidth: 12,
+                    backgroundColor: Colors.white.withOpacity(0.06),
+                    valueColor: AlwaysStoppedAnimation<Color>(_statusColor),
+                    strokeCap: StrokeCap.round,
+                  ),
+                ),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                    '${animatedLevel.toInt()}%',
+                    style: TextStyle(
+                        color: _statusColor,
+                        fontSize: 36,
+                        fontWeight: FontWeight.bold),
+                  ),
+                  Text(widget.bin.status,
+                      style: TextStyle(
+                          color: _statusColor.withOpacity(0.7), fontSize: 13)),
+                ]),
+              ]),
+            );
+          },
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildInfoCards() {
+    return Row(children: [
+      _infoCard('Location', widget.bin.location, Icons.location_on_outlined, const Color(0xFF4FC3F7)),
+      const SizedBox(width: 10),
+      _infoCard('Zone', widget.bin.zone, Icons.map_outlined, const Color(0xFF9C27B0)),
+      const SizedBox(width: 10),
+      _infoCard('Last Emptied', _timeAgo(widget.bin.lastEmptied), Icons.access_time, const Color(0xFF4CAF50)),
+    ]);
+  }
+
+  Widget _infoCard(String label, String value, IconData icon, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A1A2E),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withOpacity(0.06)),
+        ),
+        child: Column(children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(height: 6),
+          Text(value,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(label,
+              style: const TextStyle(color: Colors.white38, fontSize: 10)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _buildChartCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A2E),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('Fill History (Today)',
+                style: TextStyle(
+                    color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF4FC3F7).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text('12h',
+                  style: TextStyle(color: Color(0xFF4FC3F7), fontSize: 11)),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 140,
+            child: LineChart(
+              LineChartData(
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (_) => FlLine(
+                    color: Colors.white.withOpacity(0.05),
+                    strokeWidth: 1,
+                  ),
+                ),
+                titlesData: FlTitlesData(
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 30,
+                      getTitlesWidget: (value, _) => Text(
+                        '${value.toInt()}%',
+                        style: const TextStyle(color: Colors.white24, fontSize: 9),
+                      ),
+                      interval: 25,
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      getTitlesWidget: (value, _) {
+                        const hours = ['6a','7a','8a','9a','10a','11a','12p','1p','2p','3p','4p','5p'];
+                        final i = value.toInt();
+                        if (i < 0 || i >= hours.length) return const SizedBox();
+                        return Text(hours[i],
+                            style: const TextStyle(color: Colors.white24, fontSize: 8));
+                      },
+                      interval: 1,
+                    ),
+                  ),
+                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles:   const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                ),
+                borderData: FlBorderData(show: false),
+                minX: 0, maxX: 11,
+                minY: 0, maxY: 100,
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: _hourlyData.asMap().entries
+                        .map((e) => FlSpot(e.key.toDouble(), e.value))
+                        .toList(),
+                    isCurved: true,
+                    color: _statusColor,
+                    barWidth: 2.5,
+                    dotData: const FlDotData(show: false),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      color: _statusColor.withOpacity(0.08),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAlertToggle() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A2E),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+      ),
+      child: Row(children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF4FC3F7).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Icon(Icons.notifications_outlined,
+              color: Color(0xFF4FC3F7), size: 18),
+        ),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Overflow Alert',
+                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+            Text('Notify when bin exceeds 80%',
+                style: TextStyle(color: Colors.white38, fontSize: 11)),
+          ]),
+        ),
+        Switch(
+          value: widget.bin.alertEnabled,
+          onChanged: (_) {},
+          activeColor: const Color(0xFF4FC3F7),
+        ),
+      ]),
+    );
+  }
+
+  String _timeAgo(DateTime time) {
+    final diff = DateTime.now().difference(time);
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24)   return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+}
