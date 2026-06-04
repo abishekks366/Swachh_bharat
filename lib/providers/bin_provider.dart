@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/bin_model.dart';
 import '../services/thingspeak_service.dart';
+import '../services/firestore_service.dart';
 
 class BinProvider extends ChangeNotifier {
   List<BinModel> _bins = [];
@@ -8,7 +9,8 @@ class BinProvider extends ChangeNotifier {
   bool _isLiveData = false;
   String? _error;
 
-  final ThingSpeakService _service = ThingSpeakService();
+  final ThingSpeakService  _thingspeak = ThingSpeakService();
+  final FirestoreService   _firestore  = FirestoreService();
 
   List<BinModel> get bins      => _bins;
   bool get isLoading           => _isLoading;
@@ -20,53 +22,77 @@ class BinProvider extends ChangeNotifier {
   int get fillingBins => _bins.where((b) => b.fillLevel >= 50 && b.fillLevel < 80).length;
   int get emptyBins   => _bins.where((b) => b.fillLevel < 50).length;
 
-  // Dummy fallback bins (shown if ThingSpeak fails)
-  final List<BinModel> _dummyBins = [
-    BinModel(id: 'BIN-01', location: 'Main Gate',     zone: 'Zone A', fillLevel: 92, lastEmptied: DateTime.now().subtract(const Duration(hours: 2)),    alertEnabled: true),
-    BinModel(id: 'BIN-02', location: 'Canteen',       zone: 'Zone A', fillLevel: 68, lastEmptied: DateTime.now().subtract(const Duration(hours: 5)),    alertEnabled: true),
-    BinModel(id: 'BIN-03', location: 'Library',       zone: 'Zone B', fillLevel: 22, lastEmptied: DateTime.now().subtract(const Duration(hours: 1)),    alertEnabled: true),
-    BinModel(id: 'BIN-04', location: 'CS Block',      zone: 'Zone B', fillLevel: 85, lastEmptied: DateTime.now().subtract(const Duration(hours: 8)),    alertEnabled: true),
-    BinModel(id: 'BIN-05', location: 'Sports Ground', zone: 'Zone C', fillLevel: 45, lastEmptied: DateTime.now().subtract(const Duration(hours: 3)),    alertEnabled: false),
-    BinModel(id: 'BIN-06', location: 'Parking Lot',   zone: 'Zone C', fillLevel: 78, lastEmptied: DateTime.now().subtract(const Duration(hours: 6)),    alertEnabled: true),
-    BinModel(id: 'BIN-07', location: 'Admin Block',   zone: 'Zone A', fillLevel: 15, lastEmptied: DateTime.now().subtract(const Duration(minutes: 30)), alertEnabled: true),
-    BinModel(id: 'BIN-08', location: 'Hostel A',      zone: 'Zone D', fillLevel: 95, lastEmptied: DateTime.now().subtract(const Duration(hours: 10)),   alertEnabled: true),
-  ];
-
   Future<void> loadBins() async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+  print('[Provider] loadBins called');
+  _isLoading = true;
+  _error = null;
+  notifyListeners();
 
-    try {
-      final data = await _service.fetchAllBins();
+  try {
+    print('[Provider] Fetching from Firestore...');
+    final firestoreBins = await _firestore.fetchBins();
+    print('[Provider] Firestore returned ${firestoreBins.length} bins');
 
-      // Check if we got real data (non-zero)
-      final hasRealData = data.any((b) => (b['fillLevel'] as double) > 0);
+    print('[Provider] Fetching from ThingSpeak...');
+    final liveData = await _thingspeak.fetchAllBins();
+    print('[Provider] ThingSpeak returned ${liveData.length} items');
 
-      if (hasRealData) {
-        // Use live ThingSpeak data for BIN-01 to BIN-04
-        final livebins = data.map((d) => BinModel.fromJson(d)).toList();
-
-        // Keep BIN-05 to BIN-08 as dummy
-        final remaining = _dummyBins.where(
-          (b) => !livebins.any((l) => l.id == b.id)
-        ).toList();
-
-        _bins = [...livebins, ...remaining];
-        _isLiveData = true;
-      } else {
-        // ThingSpeak returned 0s — use dummy data
-        _bins = _dummyBins;
-        _isLiveData = false;
+    final merged = firestoreBins.map((bin) {
+      final live = liveData.firstWhere(
+        (l) => l['id'] == bin.id,
+        orElse: () => {},
+      );
+      if (live.isNotEmpty) {
+        final liveLevel = (live['fillLevel'] as double);
+        if (liveLevel > 0) {
+          _firestore.updateFillLevel(bin.id, liveLevel);
+          return BinModel(
+            id:           bin.id,
+            location:     bin.location,
+            zone:         bin.zone,
+            fillLevel:    liveLevel,
+            lastEmptied:  bin.lastEmptied,
+            alertEnabled: bin.alertEnabled,
+          );
+        }
       }
-    } catch (e) {
-      // Network error — fallback to dummy
-      _bins = _dummyBins;
-      _isLiveData = false;
-      _error = 'Failed to fetch live data. Showing cached data.';
-    }
+      return bin;
+    }).toList();
 
-    _isLoading = false;
-    notifyListeners();
+    _bins = merged.isNotEmpty ? merged : firestoreBins;
+    print('[Provider] Final bins count: ${_bins.length}');
+    _isLiveData = liveData.any((b) => (b['fillLevel'] as double) > 0);
+
+  } catch (e) {
+    print('[Provider] ERROR: $e');
+    _error = 'Failed to load data';
+    _isLiveData = false;
+  }
+
+  _isLoading = false;
+  notifyListeners();
+}
+   
+  // Mark bin as emptied
+  Future<void> markBinEmptied(String binId) async {
+    await _firestore.markEmptied(binId);
+    await loadBins();
+  }
+
+  // Toggle alert
+  Future<void> toggleAlert(String binId, bool enabled) async {
+    await _firestore.updateAlertEnabled(binId, enabled);
+    final index = _bins.indexWhere((b) => b.id == binId);
+    if (index != -1) {
+      _bins[index] = BinModel(
+        id:           _bins[index].id,
+        location:     _bins[index].location,
+        zone:         _bins[index].zone,
+        fillLevel:    _bins[index].fillLevel,
+        lastEmptied:  _bins[index].lastEmptied,
+        alertEnabled: enabled,
+      );
+      notifyListeners();
+    }
   }
 }

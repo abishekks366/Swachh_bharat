@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../models/bin_model.dart';
+import '../../providers/bin_provider.dart';
 import '../../core/theme/app_theme.dart';
 
 class BinDetailScreen extends StatefulWidget {
@@ -85,6 +87,8 @@ class _BinDetailScreenState extends State<BinDetailScreen>
             _buildChartCard(),
             const SizedBox(height: 16),
             _buildAlertToggle(),
+            const SizedBox(height: 16),
+            _buildMarkEmptiedButton(),
           ],
         ),
       ),
@@ -299,6 +303,61 @@ class _BinDetailScreenState extends State<BinDetailScreen>
           activeColor: const Color(0xFF4FC3F7),
         ),
       ]),
+    );
+  }
+
+  Widget _buildMarkEmptiedButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: ElevatedButton.icon(
+        onPressed: () async {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (_) => AlertDialog(
+              backgroundColor: const Color(0xFF1A1A2E),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              title: const Text('Mark as Emptied',
+                  style: TextStyle(color: Colors.white, fontSize: 16)),
+              content: Text(
+                  'Confirm ${widget.bin.id} has been emptied?',
+                  style: const TextStyle(color: Colors.white54, fontSize: 13)),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel',
+                      style: TextStyle(color: Colors.white38)),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF27AE60),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: const Text('Confirm'),
+                ),
+              ],
+            ),
+          );
+          if (confirmed == true && mounted) {
+            await context.read<BinProvider>().markBinEmptied(widget.bin.id);
+            if (mounted) Navigator.pop(context);
+          }
+        },
+        icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+        label: const Text('Mark as Emptied',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF27AE60),
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+          elevation: 0,
+        ),
+      ),
     );
   }
 

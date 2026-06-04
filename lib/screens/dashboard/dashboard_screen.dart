@@ -22,7 +22,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => context.read<BinProvider>().loadBins());
+    print('[Dashboard] initState called — loading bins');
+    Future.microtask(() {
+      print('[Dashboard] microtask executing');
+      context.read<BinProvider>().loadBins();
+    });
   }
 
   @override
