@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../dashboard/dashboard_screen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../services/firebase_auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen>
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
   String? _errorMessage;
+  final FirebaseAuthService _authService = FirebaseAuthService();
 
   final Map<String, Map<String, String>> _credentials = {
     'Admin':     {'email': 'admin@waste.com',     'password': 'admin123'},
@@ -50,23 +53,19 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
-  void _login() async {
-    final email    = _emailController.text.trim();
-    final password = _passwordController.text.trim();
-    final expected = _credentials[_selectedRole]!;
+ void _login() async {
+  final email    = _emailController.text.trim();
+  final password = _passwordController.text.trim();
 
-    if (email.isEmpty || password.isEmpty) {
-      setState(() => _errorMessage = 'Please fill in all fields');
-      return;
-    }
-    if (email != expected['email'] || password != expected['password']) {
-      setState(() => _errorMessage = 'Invalid credentials for $_selectedRole');
-      return;
-    }
+  if (email.isEmpty || password.isEmpty) {
+    setState(() => _errorMessage = 'Please fill in all fields');
+    return;
+  }
 
-    setState(() { _isLoading = true; _errorMessage = null; });
-    await Future.delayed(const Duration(milliseconds: 1200));
+  setState(() { _isLoading = true; _errorMessage = null; });
 
+  try {
+    await _authService.login(email, password);
     if (mounted) {
       Navigator.pushReplacement(
         context,
@@ -78,7 +77,13 @@ class _LoginScreenState extends State<LoginScreen>
         ),
       );
     }
+  } catch (e) {
+    setState(() {
+      _errorMessage = e.toString();
+      _isLoading = false;
+    });
   }
+}
 
   @override
   Widget build(BuildContext context) {

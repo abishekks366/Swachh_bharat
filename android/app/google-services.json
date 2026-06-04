@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "258430874409",
+    "project_id": "swachh-bharat-d0c75",
+    "storage_bucket": "swachh-bharat-d0c75.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:258430874409:android:377bf64769fcb7e29e7d38",
+        "android_client_info": {
+          "package_name": "com.example.waste_tracker_iot"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfJq8HQwIIzmQnBxi0IaQX1RipxRKSTcc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

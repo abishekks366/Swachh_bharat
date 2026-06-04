@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../services/firebase_auth_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -402,8 +403,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           );
           if (confirmed == true && mounted) {
-            Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
-          }
+          await FirebaseAuthService().logout();
+          Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+        }
         },
         icon: const Icon(Icons.logout, size: 16, color: Color(0xFFE74C3C)),
         label: const Text('Logout',
@@ -508,17 +510,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(color: Colors.white38)),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (newCtrl.text != confirmCtrl.text) {
                   _showSnack('❌ Passwords do not match');
                   return;
                 }
                 if (newCtrl.text.length < 6) {
-                  _showSnack('❌ Password must be at least 6 characters');
+                  _showSnack('❌ Min 6 characters required');
                   return;
                 }
-                Navigator.pop(ctx);
-                _showSnack('✅ Password changed successfully');
+                try {
+                  await FirebaseAuthService().changePassword(
+                    currentCtrl.text.trim(),
+                    newCtrl.text.trim(),
+                  );
+                  Navigator.pop(ctx);
+                  _showSnack('✅ Password changed successfully');
+                } catch (e) {
+                  _showSnack('❌ $e');
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF4FC3F7),
