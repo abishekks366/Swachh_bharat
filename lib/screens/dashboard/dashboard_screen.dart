@@ -24,9 +24,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     print('[Dashboard] initState called — loading bins');
     Future.microtask(() {
-      print('[Dashboard] microtask executing');
-      context.read<BinProvider>().loadBins();
+      context.read<BinProvider>().startRealtimeStream();
     });
+  }
+
+  @override
+  void dispose() {
+    context.read<BinProvider>().stopStreams();
+    super.dispose();
   }
 
   @override

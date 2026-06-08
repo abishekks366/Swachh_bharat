@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import '../models/bin_model.dart';
 import '../services/thingspeak_service.dart';
 import '../services/firestore_service.dart';
@@ -8,6 +9,8 @@ class BinProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isLiveData = false;
   String? _error;
+  StreamSubscription? _firestoreSubscription;
+  Timer? _thingspeakTimer;
 
   final ThingSpeakService  _thingspeak = ThingSpeakService();
   final FirestoreService   _firestore  = FirestoreService();
@@ -22,77 +25,89 @@ class BinProvider extends ChangeNotifier {
   int get fillingBins => _bins.where((b) => b.fillLevel >= 50 && b.fillLevel < 80).length;
   int get emptyBins   => _bins.where((b) => b.fillLevel < 50).length;
 
-  Future<void> loadBins() async {
-  print('[Provider] loadBins called');
-  _isLoading = true;
-  _error = null;
-  notifyListeners();
+  // Start real-time Firestore stream
+  void startRealtimeStream() {
+    print('[Provider] Starting Firestore real-time stream');
+    _firestoreSubscription?.cancel();
+    _firestoreSubscription = _firestore.binsStream().listen(
+      (bins) {
+        print('[Provider] Firestore stream update: ${bins.length} bins');
+        _bins = bins;
+        _isLoading = false;
+        notifyListeners();
+      },
+      onError: (e) {
+        print('[Provider] Stream error: $e');
+        _error = 'Stream error: $e';
+        notifyListeners();
+      },
+    );
 
-  try {
-    print('[Provider] Fetching from Firestore...');
-    final firestoreBins = await _firestore.fetchBins();
-    print('[Provider] Firestore returned ${firestoreBins.length} bins');
-
-    print('[Provider] Fetching from ThingSpeak...');
-    final liveData = await _thingspeak.fetchAllBins();
-    print('[Provider] ThingSpeak returned ${liveData.length} items');
-
-    final merged = firestoreBins.map((bin) {
-      final live = liveData.firstWhere(
-        (l) => l['id'] == bin.id,
-        orElse: () => {},
-      );
-      if (live.isNotEmpty) {
-        final liveLevel = (live['fillLevel'] as double);
-        if (liveLevel > 0) {
-          _firestore.updateFillLevel(bin.id, liveLevel);
-          return BinModel(
-            id:           bin.id,
-            location:     bin.location,
-            zone:         bin.zone,
-            fillLevel:    liveLevel,
-            lastEmptied:  bin.lastEmptied,
-            alertEnabled: bin.alertEnabled,
-          );
-        }
-      }
-      return bin;
-    }).toList();
-
-    _bins = merged.isNotEmpty ? merged : firestoreBins;
-    print('[Provider] Final bins count: ${_bins.length}');
-    _isLiveData = liveData.any((b) => (b['fillLevel'] as double) > 0);
-
-  } catch (e) {
-    print('[Provider] ERROR: $e');
-    _error = 'Failed to load data';
-    _isLiveData = false;
+    // Also start ThingSpeak auto sync every 30 seconds
+    startThingspeakAutoSync();
   }
 
-  _isLoading = false;
-  notifyListeners();
-}
-   
+  // Auto sync ThingSpeak → Firestore every 15 seconds
+  void startThingspeakAutoSync() {
+    _thingspeakTimer?.cancel();
+    _thingspeakTimer = Timer.periodic(
+      const Duration(seconds: 15), // ← match sensor interval
+      (_) => _syncThingspeakToFirestore(),
+    );
+    _syncThingspeakToFirestore(); // run immediately
+  }
+
+  // Sync ThingSpeak data to Firestore
+  Future<void> _syncThingspeakToFirestore() async {
+    try {
+      print('[Provider] Syncing ThingSpeak → Firestore');
+      final liveData = await _thingspeak.fetchAllBins();
+      final hasRealData = liveData.any((b) => (b['fillLevel'] as double) > 0);
+
+      if (hasRealData) {
+        for (final live in liveData) {
+          final level = live['fillLevel'] as double;
+          if (level > 0) {
+            await _firestore.updateFillLevel(live['id'], level);
+            print('[Provider] Updated ${live['id']} → $level%');
+          }
+        }
+        _isLiveData = true;
+        notifyListeners();
+      }
+    } catch (e) {
+      print('[Provider] ThingSpeak sync error: $e');
+    }
+  }
+
+  // Manual refresh
+  Future<void> loadBins() async {
+    _isLoading = true;
+    notifyListeners();
+    await _syncThingspeakToFirestore();
+    _isLoading = false;
+    notifyListeners();
+  }
+
   // Mark bin as emptied
   Future<void> markBinEmptied(String binId) async {
     await _firestore.markEmptied(binId);
-    await loadBins();
+    await _firestore.addCollectionHistory(binId);
   }
 
   // Toggle alert
   Future<void> toggleAlert(String binId, bool enabled) async {
     await _firestore.updateAlertEnabled(binId, enabled);
-    final index = _bins.indexWhere((b) => b.id == binId);
-    if (index != -1) {
-      _bins[index] = BinModel(
-        id:           _bins[index].id,
-        location:     _bins[index].location,
-        zone:         _bins[index].zone,
-        fillLevel:    _bins[index].fillLevel,
-        lastEmptied:  _bins[index].lastEmptied,
-        alertEnabled: enabled,
-      );
-      notifyListeners();
-    }
+  }
+
+  void stopStreams() {
+    _firestoreSubscription?.cancel();
+    _thingspeakTimer?.cancel();
+  }
+
+  @override
+  void dispose() {
+    stopStreams();
+    super.dispose();
   }
 }

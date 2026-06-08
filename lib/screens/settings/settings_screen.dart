@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/firebase_auth_service.dart';
-
+import '../history/collection_history_screen.dart';
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -129,6 +129,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Icons.lock_outline,
                 const Color(0xFF4FC3F7),
                 () => _showChangePasswordDialog(),
+              ),
+              _buildDivider(),
+              _buildTappableTile(
+                'Collection History',
+                '',
+                Icons.history_outlined,
+                const Color(0xFF27AE60),
+                () => Navigator.push(context,
+                  MaterialPageRoute(
+                    builder: (_) => const CollectionHistoryScreen())),
               ),
               _buildDivider(),
               _buildTappableTile(

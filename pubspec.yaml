@@ -15,9 +15,12 @@ dependencies:
   fl_chart: ^0.68.0
   shared_preferences: ^2.2.2
   intl: ^0.19.0
-  firebase_core: ^2.32.0
-  firebase_auth: ^4.20.0
-  cloud_firestore: ^4.17.5
+  firebase_core: ^4.10.0
+  firebase_auth: ^6.5.2
+  cloud_firestore: ^6.5.0
+  pdf: ^3.10.8
+  printing: ^5.14.3
+  flutter_local_notifications: ^17.0.0
 
 dev_dependencies:
   flutter_test:

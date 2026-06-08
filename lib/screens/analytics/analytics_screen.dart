@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:provider/provider.dart';
+import '../../providers/bin_provider.dart';
+import '../../services/pdf_service.dart';
+import '../../services/firestore_service.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -48,7 +52,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.download_outlined, color: Colors.white70),
-            onPressed: () {},
+            onPressed: () async {
+              final bins = context.read<BinProvider>().bins;
+              final history = await FirestoreService().fetchCollectionHistory();
+              await PdfService().generateAndShareReport(bins, history);
+            },
           ),
         ],
       ),
