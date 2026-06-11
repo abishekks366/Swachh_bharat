@@ -1,3 +1,5 @@
+// Analytics screen — bar chart of average fill % per day/week,
+// zone-level breakdown, collection summary stats, and PDF export.
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
@@ -13,8 +15,10 @@ class AnalyticsScreen extends StatefulWidget {
 }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
+  // Currently selected time-period toggle: 'Week' or 'Month'
   String _selectedPeriod = 'Week';
 
+  // Static demo data — in production this would come from Firestore aggregation
   final Map<String, List<double>> _usageData = {
     'Week':  [65, 78, 55, 82, 90, 70, 60],
     'Month': [60, 72, 68, 85, 78, 90, 55, 65, 70, 88, 92, 75, 60, 58, 72, 80, 85, 78, 65, 70, 82, 88, 75, 62, 58, 70, 78, 85, 80, 72],
@@ -25,6 +29,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     'Month': List.generate(30, (i) => '${i + 1}'),
   };
 
+  // Static zone data — percent represents the average fill across all bins in that zone
   final List<Map<String, dynamic>> _zoneData = [
     {'zone': 'Zone A', 'percent': 0.78, 'color': const Color(0xFFE74C3C), 'bins': 3},
     {'zone': 'Zone B', 'percent': 0.54, 'color': const Color(0xFFF39C12), 'bins': 2},
@@ -32,12 +37,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     {'zone': 'Zone D', 'percent': 0.95, 'color': const Color(0xFF9C27B0), 'bins': 1},
   ];
 
-  List<double> get _currentData => _usageData[_selectedPeriod]!;
+  // Convenience getters so widgets don't reference the map directly
+  List<double> get _currentData   => _usageData[_selectedPeriod]!;
   List<String> get _currentLabels => _labels[_selectedPeriod]!;
 
-  double get _avgFill => _currentData.reduce((a, b) => a + b) / _currentData.length;
+  double get _avgFill  => _currentData.reduce((a, b) => a + b) / _currentData.length;
   double get _peakFill => _currentData.reduce((a, b) => a > b ? a : b);
-  String get _peakDay => _selectedPeriod == 'Week'
+  String get _peakDay  => _selectedPeriod == 'Week'
       ? _currentLabels[_currentData.indexOf(_peakFill)]
       : 'Day ${_currentLabels[_currentData.indexOf(_peakFill)]}';
 
@@ -50,10 +56,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         backgroundColor: const Color(0xFF1A1A2E),
         automaticallyImplyLeading: false,
         actions: [
+          // Download button — fetches history then generates & shares a PDF
           IconButton(
             icon: const Icon(Icons.download_outlined, color: Colors.white70),
             onPressed: () async {
-              final bins = context.read<BinProvider>().bins;
+              final bins    = context.read<BinProvider>().bins;
               final history = await FirestoreService().fetchCollectionHistory();
               await PdfService().generateAndShareReport(bins, history);
             },
@@ -65,21 +72,22 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildPeriodSelector(),
+            _buildPeriodSelector(),      // Week / Month toggle pills
             const SizedBox(height: 16),
-            _buildStatCards(),
+            _buildStatCards(),           // Avg / Peak / Peak Day / CO₂
             const SizedBox(height: 16),
-            _buildBarChart(),
+            _buildBarChart(),            // colour-coded bar chart
             const SizedBox(height: 16),
-            _buildZoneBreakdown(),
+            _buildZoneBreakdown(),       // per-zone progress bars
             const SizedBox(height: 16),
-            _buildCollectionSummary(),
+            _buildCollectionSummary(),   // 2×2 grid of KPI tiles
           ],
         ),
       ),
     );
   }
 
+  // Animated pill toggle to switch between Week and Month data
   Widget _buildPeriodSelector() {
     return Row(
       children: ['Week', 'Month'].map((period) {
@@ -108,15 +116,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
+  // Four small stat cards: Avg Fill | Peak Fill | Peak Day | CO₂ Saved
   Widget _buildStatCards() {
     return Row(children: [
-      _miniStat('Avg Fill',  '${_avgFill.toStringAsFixed(1)}%', Icons.analytics_outlined,       const Color(0xFF4FC3F7)),
+      _miniStat('Avg Fill',  '${_avgFill.toStringAsFixed(1)}%', Icons.analytics_outlined,     const Color(0xFF4FC3F7)),
       const SizedBox(width: 10),
-      _miniStat('Peak Fill', '${_peakFill.toInt()}%',           Icons.trending_up,               const Color(0xFFE74C3C)),
+      _miniStat('Peak Fill', '${_peakFill.toInt()}%',           Icons.trending_up,             const Color(0xFFE74C3C)),
       const SizedBox(width: 10),
-      _miniStat('Peak Day',  _peakDay,                          Icons.calendar_today_outlined,   const Color(0xFFF39C12)),
+      _miniStat('Peak Day',  _peakDay,                          Icons.calendar_today_outlined, const Color(0xFFF39C12)),
       const SizedBox(width: 10),
-      _miniStat('CO₂ Saved', '12 kg',                           Icons.eco_outlined,              const Color(0xFF27AE60)),
+      _miniStat('CO₂ Saved', '12 kg',                           Icons.eco_outlined,            const Color(0xFF27AE60)),
     ]);
   }
 
@@ -144,6 +153,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
+  // Colour-coded bar chart:
+  //   red   ≥ 80 % (full)
+  //   amber 50–79 % (filling)
+  //   blue  < 50 % (empty)
   Widget _buildBarChart() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -201,6 +214,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       getTitlesWidget: (value, _) {
                         final i = value.toInt();
                         if (i < 0 || i >= _currentLabels.length) return const SizedBox();
+                        // For monthly view only show every 5th label to avoid crowding
                         if (_selectedPeriod == 'Month' && i % 5 != 0) return const SizedBox();
                         return Text(_currentLabels[i],
                             style: const TextStyle(color: Colors.white24, fontSize: 9));
@@ -219,7 +233,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
                 borderData: FlBorderData(show: false),
                 barGroups: _currentData.asMap().entries.map((e) {
-                  final isHigh = e.value >= 80;
                   final color = e.value >= 80
                       ? const Color(0xFFE74C3C)
                       : e.value >= 50
@@ -231,8 +244,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       BarChartRodData(
                         toY: e.value,
                         color: color,
+                        // Wider bars on weekly view; thinner on monthly
                         width: _selectedPeriod == 'Week' ? 18 : 6,
                         borderRadius: BorderRadius.circular(4),
+                        // Faint full-height background rod for context
                         backDrawRodData: BackgroundBarChartRodData(
                           show: true,
                           toY: 100,
@@ -250,6 +265,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
+  // Horizontal progress bars showing average fill per campus zone
   Widget _buildZoneBreakdown() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -273,6 +289,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        // Zone label with colour dot and bin count
                         Row(children: [
                           Container(
                             width: 8, height: 8,
@@ -288,6 +305,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               style: const TextStyle(
                                   color: Colors.white38, fontSize: 10)),
                         ]),
+                        // Percentage label on the right
                         Text('${(z['percent'] * 100).toInt()}%',
                             style: TextStyle(
                                 color: z['color'],
@@ -313,6 +331,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
+  // 2×2 grid of operational KPI tiles (static demo data)
   Widget _buildCollectionSummary() {
     final items = [
       {'label': 'Total Collections',  'value': '24',     'icon': Icons.delete_sweep_outlined,  'color': const Color(0xFF4FC3F7)},

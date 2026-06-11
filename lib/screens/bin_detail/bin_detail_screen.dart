@@ -1,3 +1,6 @@
+// Detail screen for a single bin.
+// Shows an animated circular gauge, info cards, a 12-hour line chart,
+// an alert toggle, and a "Mark as Emptied" confirmation button.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -15,10 +18,12 @@ class BinDetailScreen extends StatefulWidget {
 
 class _BinDetailScreenState extends State<BinDetailScreen>
     with SingleTickerProviderStateMixin {
+  // Drives the circular gauge fill animation on screen open
   late AnimationController _gaugeController;
   late Animation<double> _gaugeAnim;
 
-  // Dummy hourly history data
+  // Placeholder hourly data for the chart (6 AM → 5 PM, 12 readings)
+  // TODO: replace with real ThingSpeak history via ThingSpeakService.fetchHistory()
   final List<double> _hourlyData = [12, 25, 38, 45, 52, 60, 68, 75, 80, 85, 88, 92];
 
   @override
@@ -28,6 +33,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
+    // Animate from 0 → actual fill level over 1.2 s
     _gaugeAnim = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(parent: _gaugeController, curve: Curves.easeOut),
     );
@@ -40,6 +46,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
     super.dispose();
   }
 
+  // Returns the correct theme colour for the current fill level
   Color get _statusColor {
     if (widget.bin.fillLevel >= 80) return AppTheme.fullColor;
     if (widget.bin.fillLevel >= 50) return AppTheme.fillingColor;
@@ -58,6 +65,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
+          // Status badge in the AppBar so it's always visible while scrolling
           Container(
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -80,21 +88,22 @@ class _BinDetailScreenState extends State<BinDetailScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildGaugeCard(),
+            _buildGaugeCard(),          // animated circular fill gauge
             const SizedBox(height: 16),
-            _buildInfoCards(),
+            _buildInfoCards(),          // location / zone / last-emptied row
             const SizedBox(height: 16),
-            _buildChartCard(),
+            _buildChartCard(),          // 12-hour line chart
             const SizedBox(height: 16),
-            _buildAlertToggle(),
+            _buildAlertToggle(),        // push-alert on/off switch
             const SizedBox(height: 16),
-            _buildMarkEmptiedButton(),
+            _buildMarkEmptiedButton(),  // action button with confirmation dialog
           ],
         ),
       ),
     );
   }
 
+  // Circular progress indicator that animates from 0 to fillLevel on open
   Widget _buildGaugeCard() {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -124,6 +133,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
                     strokeCap: StrokeCap.round,
                   ),
                 ),
+                // Centre text: big percentage + status label below
                 Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(
                     '${animatedLevel.toInt()}%',
@@ -144,13 +154,14 @@ class _BinDetailScreenState extends State<BinDetailScreen>
     );
   }
 
+  // Three equal-width info cards in a row
   Widget _buildInfoCards() {
     return Row(children: [
-      _infoCard('Location', widget.bin.location, Icons.location_on_outlined, const Color(0xFF4FC3F7)),
+      _infoCard('Location',     widget.bin.location,              Icons.location_on_outlined, const Color(0xFF4FC3F7)),
       const SizedBox(width: 10),
-      _infoCard('Zone', widget.bin.zone, Icons.map_outlined, const Color(0xFF9C27B0)),
+      _infoCard('Zone',         widget.bin.zone,                  Icons.map_outlined,         const Color(0xFF9C27B0)),
       const SizedBox(width: 10),
-      _infoCard('Last Emptied', _timeAgo(widget.bin.lastEmptied), Icons.access_time, const Color(0xFF4CAF50)),
+      _infoCard('Last Emptied', _timeAgo(widget.bin.lastEmptied), Icons.access_time,          const Color(0xFF4CAF50)),
     ]);
   }
 
@@ -178,6 +189,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
     );
   }
 
+  // Line chart showing fill % over the last 12 hours (6 AM – 5 PM)
   Widget _buildChartCard() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -193,6 +205,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
             const Text('Fill History (Today)',
                 style: TextStyle(
                     color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+            // Period label badge
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
@@ -210,7 +223,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
               LineChartData(
                 gridData: FlGridData(
                   show: true,
-                  drawVerticalLine: false,
+                  drawVerticalLine: false, // only horizontal grid lines
                   getDrawingHorizontalLine: (_) => FlLine(
                     color: Colors.white.withOpacity(0.05),
                     strokeWidth: 1,
@@ -225,13 +238,14 @@ class _BinDetailScreenState extends State<BinDetailScreen>
                         '${value.toInt()}%',
                         style: const TextStyle(color: Colors.white24, fontSize: 9),
                       ),
-                      interval: 25,
+                      interval: 25, // 0 / 25 / 50 / 75 / 100
                     ),
                   ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (value, _) {
+                        // Map index 0–11 to hour labels 6a–5p
                         const hours = ['6a','7a','8a','9a','10a','11a','12p','1p','2p','3p','4p','5p'];
                         final i = value.toInt();
                         if (i < 0 || i >= hours.length) return const SizedBox();
@@ -256,6 +270,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
                     color: _statusColor,
                     barWidth: 2.5,
                     dotData: const FlDotData(show: false),
+                    // Translucent gradient fill below the line
                     belowBarData: BarAreaData(
                       show: true,
                       color: _statusColor.withOpacity(0.08),
@@ -270,6 +285,7 @@ class _BinDetailScreenState extends State<BinDetailScreen>
     );
   }
 
+  // Toggle switch that controls whether this bin sends push notifications
   Widget _buildAlertToggle() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -299,13 +315,14 @@ class _BinDetailScreenState extends State<BinDetailScreen>
         ),
         Switch(
           value: widget.bin.alertEnabled,
-          onChanged: (_) {},
+          onChanged: (_) {}, // TODO: wire to BinProvider.toggleAlert()
           activeColor: const Color(0xFF4FC3F7),
         ),
       ]),
     );
   }
 
+  // Confirmation dialog → calls BinProvider.markBinEmptied() on confirm
   Widget _buildMarkEmptiedButton() {
     return SizedBox(
       width: double.infinity,
@@ -343,8 +360,9 @@ class _BinDetailScreenState extends State<BinDetailScreen>
             ),
           );
           if (confirmed == true && mounted) {
+            // Reset fill level in Firestore + log collection history
             await context.read<BinProvider>().markBinEmptied(widget.bin.id);
-            if (mounted) Navigator.pop(context);
+            if (mounted) Navigator.pop(context); // return to dashboard
           }
         },
         icon: const Icon(Icons.delete_sweep_outlined, size: 18),

@@ -1,12 +1,16 @@
+// Notifications screen — displays a static list of today's and yesterday's
+// bin alerts grouped by type (danger / warning / success).
+// In a production build these would be fetched from Firestore.
 import 'package:flutter/material.dart';
 
+// Data model for a single notification entry
 class NotificationItem {
   final String title;
   final String subtitle;
   final String time;
-  final String type; // 'danger', 'warning', 'success', 'info'
+  final String type;   // 'danger' | 'warning' | 'success' | 'info'
   final String binId;
-  final bool isRead;
+  final bool isRead;   // unread items show a blue dot badge
 
   NotificationItem({
     required this.title,
@@ -26,23 +30,27 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  // ── Static alert data ──────────────────────────────────
+  // TODO: replace with a Firestore stream of notification documents
   final List<NotificationItem> _todayAlerts = [
-    NotificationItem(title: 'BIN-01 is Full!', subtitle: 'Main Gate · Zone A · 92% full', time: '9:30 AM', type: 'danger', binId: 'BIN-01'),
-    NotificationItem(title: 'BIN-08 Critical', subtitle: 'Hostel A · Zone D · 95% full', time: '8:55 AM', type: 'danger', binId: 'BIN-08'),
-    NotificationItem(title: 'BIN-04 Almost Full', subtitle: 'CS Block · Zone B · 85% full', time: '8:20 AM', type: 'warning', binId: 'BIN-04'),
-    NotificationItem(title: 'BIN-03 Emptied', subtitle: 'Library · Zone B · reset to 0%', time: '7:45 AM', type: 'success', binId: 'BIN-03'),
-    NotificationItem(title: 'BIN-02 Filling Fast', subtitle: 'Canteen · Zone A · 68% full', time: '7:10 AM', type: 'warning', binId: 'BIN-02', isRead: true),
+    NotificationItem(title: 'BIN-01 is Full!',       subtitle: 'Main Gate · Zone A · 92% full',       time: '9:30 AM', type: 'danger',  binId: 'BIN-01'),
+    NotificationItem(title: 'BIN-08 Critical',        subtitle: 'Hostel A · Zone D · 95% full',        time: '8:55 AM', type: 'danger',  binId: 'BIN-08'),
+    NotificationItem(title: 'BIN-04 Almost Full',     subtitle: 'CS Block · Zone B · 85% full',        time: '8:20 AM', type: 'warning', binId: 'BIN-04'),
+    NotificationItem(title: 'BIN-03 Emptied',         subtitle: 'Library · Zone B · reset to 0%',      time: '7:45 AM', type: 'success', binId: 'BIN-03'),
+    NotificationItem(title: 'BIN-02 Filling Fast',    subtitle: 'Canteen · Zone A · 68% full',         time: '7:10 AM', type: 'warning', binId: 'BIN-02', isRead: true),
   ];
 
   final List<NotificationItem> _yesterdayAlerts = [
-    NotificationItem(title: 'BIN-06 Overflow Risk', subtitle: 'Parking Lot · Zone C · 78%', time: '6:30 PM', type: 'warning', binId: 'BIN-06', isRead: true),
-    NotificationItem(title: 'BIN-05 Emptied', subtitle: 'Sports Ground · Zone C', time: '4:00 PM', type: 'success', binId: 'BIN-05', isRead: true),
-    NotificationItem(title: 'BIN-07 Emptied', subtitle: 'Admin Block · Zone A', time: '2:15 PM', type: 'success', binId: 'BIN-07', isRead: true),
-    NotificationItem(title: 'BIN-01 Full Alert', subtitle: 'Main Gate · Zone A · 91%', time: '11:00 AM', type: 'danger', binId: 'BIN-01', isRead: true),
+    NotificationItem(title: 'BIN-06 Overflow Risk',  subtitle: 'Parking Lot · Zone C · 78%', time: '6:30 PM', type: 'warning', binId: 'BIN-06', isRead: true),
+    NotificationItem(title: 'BIN-05 Emptied',         subtitle: 'Sports Ground · Zone C',      time: '4:00 PM', type: 'success', binId: 'BIN-05', isRead: true),
+    NotificationItem(title: 'BIN-07 Emptied',         subtitle: 'Admin Block · Zone A',        time: '2:15 PM', type: 'success', binId: 'BIN-07', isRead: true),
+    NotificationItem(title: 'BIN-01 Full Alert',      subtitle: 'Main Gate · Zone A · 91%',   time: '11:00 AM', type: 'danger', binId: 'BIN-01', isRead: true),
   ];
 
+  // Badge count shown in the AppBar
   int get _unreadCount => _todayAlerts.where((n) => !n.isRead).length;
 
+  // Map type string to the corresponding theme colour
   Color _typeColor(String type) {
     switch (type) {
       case 'danger':  return const Color(0xFFE74C3C);
@@ -52,6 +60,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  // Map type string to the corresponding icon
   IconData _typeIcon(String type) {
     switch (type) {
       case 'danger':  return Icons.warning_rounded;
@@ -70,6 +79,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         backgroundColor: const Color(0xFF1A1A2E),
         automaticallyImplyLeading: false,
         actions: [
+          // Show unread count badge only when there are unread notifications
           if (_unreadCount > 0)
             Container(
               margin: const EdgeInsets.only(right: 16),
@@ -91,7 +101,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _buildSummaryRow(),
+          _buildSummaryRow(),                                // Critical / Warning / Emptied chips
           const SizedBox(height: 20),
           _buildSectionHeader('Today', _todayAlerts.length),
           const SizedBox(height: 8),
@@ -105,6 +115,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  // Three summary chips showing counts for critical / warning / emptied today
   Widget _buildSummaryRow() {
     final danger  = _todayAlerts.where((n) => n.type == 'danger').length;
     final warning = _todayAlerts.where((n) => n.type == 'warning').length;
@@ -139,6 +150,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  // Section header row with title and total count label
   Widget _buildSectionHeader(String title, int count) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -152,6 +164,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  // Individual notification card with a coloured left border for quick scanning
   Widget _buildNotifCard(NotificationItem item) {
     final color = _typeColor(item.type);
     return Container(
@@ -159,11 +172,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF1A1A2E),
         borderRadius: BorderRadius.circular(12),
+        // Left border strip acts as a visual type indicator
         border: Border(left: BorderSide(color: color, width: 3)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(children: [
+          // Type icon in a tinted circle
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
@@ -181,10 +196,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   Expanded(
                     child: Text(item.title,
                         style: TextStyle(
+                            // Dim the title for already-read notifications
                             color: item.isRead ? Colors.white54 : Colors.white,
                             fontSize: 13,
                             fontWeight: FontWeight.w600)),
                   ),
+                  // Blue unread dot on the right
                   if (!item.isRead)
                     Container(
                       width: 7, height: 7,
@@ -196,6 +213,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 Text(item.subtitle,
                     style: const TextStyle(color: Colors.white38, fontSize: 11)),
                 const SizedBox(height: 4),
+                // Time and bin-ID badge on the same row
                 Row(children: [
                   const Icon(Icons.access_time, size: 10, color: Colors.white24),
                   const SizedBox(width: 3),

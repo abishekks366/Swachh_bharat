@@ -1,3 +1,5 @@
+// First screen the user sees — plays a branded animation then navigates to Login.
+// Uses four AnimationControllers to sequence background, logo, text, and loading dots.
 import 'package:flutter/material.dart';
 import '../login/login_screen.dart';
 
@@ -10,33 +12,38 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
+  // Each controller drives a separate animation layer
   late AnimationController _bgController;
   late AnimationController _logoController;
   late AnimationController _textController;
-  late AnimationController _dotController;
+  late AnimationController _dotController; // repeating loading dots
 
   late Animation<double> _logoScale;
   late Animation<double> _logoFade;
   late Animation<double> _textFade;
-  late Animation<Offset> _textSlide;
+  late Animation<Offset> _textSlide; // slides text up from below
   late Animation<double> _taglineFade;
 
   @override
   void initState() {
     super.initState();
 
+    // Background fade — 1 s
     _bgController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
     );
+    // Logo bounce-in — 1 s with elasticOut curve
     _logoController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
     );
+    // Text slide-up and fade — 800 ms
     _textController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
+    // Loading dots oscillate between 0.3 and 1.0 opacity
     _dotController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
@@ -54,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen>
       CurvedAnimation(parent: _textController, curve: Curves.easeIn),
     );
     _textSlide = Tween<Offset>(
-      begin: const Offset(0, 0.3),
+      begin: const Offset(0, 0.3), // start 30 % below
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _textController, curve: Curves.easeOut),
@@ -66,6 +73,8 @@ class _SplashScreenState extends State<SplashScreen>
     _startAnimations();
   }
 
+  // Staggers each animation layer with short delays for a polished feel.
+  // After ~3.5 s total the screen fades into LoginScreen.
   Future<void> _startAnimations() async {
     await Future.delayed(const Duration(milliseconds: 200));
     _bgController.forward();
@@ -74,13 +83,14 @@ class _SplashScreenState extends State<SplashScreen>
     await Future.delayed(const Duration(milliseconds: 600));
     _textController.forward();
     await Future.delayed(const Duration(milliseconds: 400));
-    _dotController.repeat(reverse: true);
+    _dotController.repeat(reverse: true); // bounce loading dots forever
     await Future.delayed(const Duration(milliseconds: 2200));
     if (mounted) {
       Navigator.pushReplacement(
         context,
         PageRouteBuilder(
           pageBuilder: (_, __, ___) => const LoginScreen(),
+          // Fade transition instead of the default slide
           transitionsBuilder: (_, anim, __, child) =>
               FadeTransition(opacity: anim, child: child),
           transitionDuration: const Duration(milliseconds: 600),
@@ -91,6 +101,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    // Always dispose controllers to prevent memory leaks
     _bgController.dispose();
     _logoController.dispose();
     _textController.dispose();
@@ -102,6 +113,7 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
+        // Dark gradient with a subtle green mid-stop (Swachh Bharat palette)
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -116,21 +128,21 @@ class _SplashScreenState extends State<SplashScreen>
         ),
         child: Stack(
           children: [
-            // India flag color strips — top
+            // ── India flag colour strips — top edge ──
             Positioned(
               top: 0, left: 0, right: 0,
-              child: Container(height: 4, color: const Color(0xFFFF9933)),
+              child: Container(height: 4, color: const Color(0xFFFF9933)), // saffron
             ),
             Positioned(
               top: 4, left: 0, right: 0,
-              child: Container(height: 4, color: Colors.white.withOpacity(0.15)),
+              child: Container(height: 4, color: Colors.white.withOpacity(0.15)), // white
             ),
             Positioned(
               top: 8, left: 0, right: 0,
-              child: Container(height: 4, color: const Color(0xFF138808).withOpacity(0.8)),
+              child: Container(height: 4, color: const Color(0xFF138808).withOpacity(0.8)), // green
             ),
 
-            // India flag color strips — bottom
+            // ── India flag colour strips — bottom edge ──
             Positioned(
               bottom: 8, left: 0, right: 0,
               child: Container(height: 4, color: const Color(0xFF138808).withOpacity(0.8)),
@@ -144,12 +156,12 @@ class _SplashScreenState extends State<SplashScreen>
               child: Container(height: 4, color: const Color(0xFFFF9933)),
             ),
 
-            // Main content
+            // ── Main centered content ────────────────
             Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Logo ring with Ashoka Chakra inspired design
+                  // Ashoka-Chakra-inspired concentric rings around the bin icon
                   FadeTransition(
                     opacity: _logoFade,
                     child: ScaleTransition(
@@ -157,7 +169,7 @@ class _SplashScreenState extends State<SplashScreen>
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          // Outer ring — saffron
+                          // Outer saffron ring
                           Container(
                             width: 130, height: 130,
                             decoration: BoxDecoration(
@@ -168,7 +180,7 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                             ),
                           ),
-                          // Middle ring — white
+                          // Middle white ring
                           Container(
                             width: 110, height: 110,
                             decoration: BoxDecoration(
@@ -179,7 +191,7 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                             ),
                           ),
-                          // Inner ring — green
+                          // Inner green ring
                           Container(
                             width: 90, height: 90,
                             decoration: BoxDecoration(
@@ -191,7 +203,7 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                             ),
                           ),
-                          // Center icon
+                          // Centre circle with bin emoji
                           Container(
                             width: 72, height: 72,
                             decoration: BoxDecoration(
@@ -213,13 +225,12 @@ class _SplashScreenState extends State<SplashScreen>
 
                   const SizedBox(height: 32),
 
-                  // App name
+                  // App name in saffron + green with subtitle below
                   SlideTransition(
                     position: _textSlide,
                     child: FadeTransition(
                       opacity: _textFade,
                       child: Column(children: [
-                        // Saffron + White + Green text effect
                         RichText(
                           text: const TextSpan(
                             children: [
@@ -259,7 +270,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                   const SizedBox(height: 16),
 
-                  // Tagline
+                  // Hindi tagline in a rounded pill container
                   FadeTransition(
                     opacity: _taglineFade,
                     child: Container(
@@ -283,18 +294,18 @@ class _SplashScreenState extends State<SplashScreen>
 
                   const SizedBox(height: 60),
 
-                  // Animated dots
+                  // Three coloured dots that pulse with a staggered delay
                   AnimatedBuilder(
                     animation: _dotController,
                     builder: (_, __) {
                       return Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          _dot(const Color(0xFFFF9933), 0.0),
+                          _dot(const Color(0xFFFF9933), 0.0), // saffron
                           const SizedBox(width: 6),
                           _dot(Colors.white54, 0.2),
                           const SizedBox(width: 6),
-                          _dot(const Color(0xFF138808), 0.4),
+                          _dot(const Color(0xFF138808), 0.4), // green
                         ],
                       );
                     },
@@ -302,7 +313,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                   const SizedBox(height: 20),
 
-                  // Version
+                  // Version label
                   FadeTransition(
                     opacity: _textFade,
                     child: const Text(
@@ -319,6 +330,7 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
+  // Build a single pulsing dot with staggered opacity based on [delay]
   Widget _dot(Color color, double delay) {
     final val = (_dotController.value - delay).clamp(0.0, 1.0);
     return Container(

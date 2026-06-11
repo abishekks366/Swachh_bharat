@@ -1,3 +1,5 @@
+// Displays the timestamped collection history fetched from Firestore.
+// Pull-to-refresh updates the list; a summary card shows the total count.
 import 'package:flutter/material.dart';
 import '../../services/firestore_service.dart';
 import 'package:intl/intl.dart';
@@ -18,14 +20,15 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    _loadHistory(); // fetch on first open
   }
 
+  // Fetch the 50 most recent collection events from Firestore
   Future<void> _loadHistory() async {
     setState(() => _isLoading = true);
     final data = await _firestore.fetchCollectionHistory();
     setState(() {
-      _history = data;
+      _history   = data;
       _isLoading = false;
     });
   }
@@ -38,6 +41,7 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
         title: const Text('Collection History'),
         backgroundColor: const Color(0xFF1A1A2E),
         actions: [
+          // Manual refresh button in AppBar
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white70),
             onPressed: _loadHistory,
@@ -45,9 +49,11 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
         ],
       ),
       body: _isLoading
+          // Loading state
           ? const Center(
               child: CircularProgressIndicator(color: Color(0xFF4FC3F7)))
           : _history.isEmpty
+              // Empty state with instructional icon
               ? const Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -59,11 +65,13 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
                     ],
                   ),
                 )
+              // List with pull-to-refresh
               : RefreshIndicator(
                   onRefresh: _loadHistory,
                   color: const Color(0xFF4FC3F7),
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
+                    // +1 for the summary card at index 0
                     itemCount: _history.length + 1,
                     itemBuilder: (context, index) {
                       if (index == 0) return _buildSummaryCard();
@@ -74,6 +82,7 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
     );
   }
 
+  // Pinned card at the top showing how many collections are recorded in total
   Widget _buildSummaryCard() {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -108,7 +117,9 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
     );
   }
 
+  // A single collection event row showing bin ID, location, and formatted timestamp
   Widget _buildHistoryItem(Map<String, dynamic> item, int index) {
+    // Parse the ISO 8601 collectedAt string; fall back to now on parse failure
     DateTime collectedAt;
     try {
       collectedAt = DateTime.parse(item['collectedAt']);
@@ -116,10 +127,8 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
       collectedAt = DateTime.now();
     }
 
-    final formattedDate =
-        DateFormat('dd MMM yyyy').format(collectedAt);
-    final formattedTime =
-        DateFormat('hh:mm a').format(collectedAt);
+    final formattedDate = DateFormat('dd MMM yyyy').format(collectedAt);
+    final formattedTime = DateFormat('hh:mm a').format(collectedAt);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -130,6 +139,7 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
         border: Border.all(color: Colors.white.withOpacity(0.06)),
       ),
       child: Row(children: [
+        // Green check icon on the left
         Container(
           width: 40, height: 40,
           decoration: BoxDecoration(
@@ -140,6 +150,7 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
               color: Color(0xFF27AE60), size: 20),
         ),
         const SizedBox(width: 12),
+        // Bin ID and location in the centre
         Expanded(
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,6 +167,7 @@ class _CollectionHistoryScreenState extends State<CollectionHistoryScreen> {
                     color: Colors.white38, fontSize: 11)),
           ]),
         ),
+        // Date and time aligned to the right
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(formattedDate,
               style: const TextStyle(

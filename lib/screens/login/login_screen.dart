@@ -1,3 +1,5 @@
+// Login screen with role toggle (Admin / Collector), animated entrance,
+// and Firebase email/password authentication.
 import 'package:flutter/material.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,17 +14,21 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
-  final _emailController = TextEditingController();
+  final _emailController    = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
-  bool _isLoading = false;
-  String _selectedRole = 'Admin';
+  bool _isLoading       = false;
+  String _selectedRole  = 'Admin';
+  String? _errorMessage;
+
+  // Fade + slide-up animation on screen open
   late AnimationController _fadeController;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
-  String? _errorMessage;
+
   final FirebaseAuthService _authService = FirebaseAuthService();
 
+  // Demo credentials shown in the hint card at the bottom
   final Map<String, Map<String, String>> _credentials = {
     'Admin':     {'email': 'admin@waste.com',     'password': 'admin123'},
     'Collector': {'email': 'collector@waste.com', 'password': 'collect123'},
@@ -39,10 +45,11 @@ class _LoginScreenState extends State<LoginScreen>
       CurvedAnimation(parent: _fadeController, curve: Curves.easeIn),
     );
     _slideAnim = Tween<Offset>(
-      begin: const Offset(0, 0.1),
+      begin: const Offset(0, 0.1), // slide up from 10 % below
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _fadeController, curve: Curves.easeOut));
-    _fadeController.forward();
+
+    _fadeController.forward(); // start entrance animation immediately
   }
 
   @override
@@ -53,37 +60,39 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
- void _login() async {
-  final email    = _emailController.text.trim();
-  final password = _passwordController.text.trim();
+  // Validate inputs, call Firebase auth, then navigate to DashboardScreen.
+  void _login() async {
+    final email    = _emailController.text.trim();
+    final password = _passwordController.text.trim();
 
-  if (email.isEmpty || password.isEmpty) {
-    setState(() => _errorMessage = 'Please fill in all fields');
-    return;
-  }
-
-  setState(() { _isLoading = true; _errorMessage = null; });
-
-  try {
-    await _authService.login(email, password);
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        PageRouteBuilder(
-          pageBuilder: (_, __, ___) => const DashboardScreen(),
-          transitionsBuilder: (_, anim, __, child) =>
-              FadeTransition(opacity: anim, child: child),
-          transitionDuration: const Duration(milliseconds: 400),
-        ),
-      );
+    if (email.isEmpty || password.isEmpty) {
+      setState(() => _errorMessage = 'Please fill in all fields');
+      return;
     }
-  } catch (e) {
-    setState(() {
-      _errorMessage = e.toString();
-      _isLoading = false;
-    });
+
+    setState(() { _isLoading = true; _errorMessage = null; });
+
+    try {
+      await _authService.login(email, password);
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          PageRouteBuilder(
+            pageBuilder: (_, __, ___) => const DashboardScreen(),
+            transitionsBuilder: (_, anim, __, child) =>
+                FadeTransition(opacity: anim, child: child),
+            transitionDuration: const Duration(milliseconds: 400),
+          ),
+        );
+      }
+    } catch (e) {
+      // FirebaseAuthService throws a user-friendly string on failure
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+    }
   }
-}
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Logo
+                  // ── App logo ──────────────────────────────────────
                   Container(
                     width: 72, height: 72,
                     decoration: BoxDecoration(
@@ -123,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen>
                     style: TextStyle(color: Colors.white38, fontSize: 13)),
                   const SizedBox(height: 36),
 
-                  // Card
+                  // ── Login card ────────────────────────────────────
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
@@ -139,7 +148,8 @@ class _LoginScreenState extends State<LoginScreen>
                               letterSpacing: 0.5)),
                         const SizedBox(height: 8),
 
-                        // Role toggle
+                        // ── Role toggle (Admin / Collector) ──────────
+                        // Tapping a role clears the fields to avoid confusion
                         Row(
                           children: ['Admin', 'Collector'].map((role) {
                             final selected = _selectedRole == role;
@@ -186,7 +196,7 @@ class _LoginScreenState extends State<LoginScreen>
                         ),
                         const SizedBox(height: 20),
 
-                        // Email
+                        // ── Email field ───────────────────────────────
                         const Text('Email',
                           style: TextStyle(color: Colors.white54, fontSize: 12)),
                         const SizedBox(height: 6),
@@ -195,6 +205,7 @@ class _LoginScreenState extends State<LoginScreen>
                           style: const TextStyle(color: Colors.white, fontSize: 14),
                           keyboardType: TextInputType.emailAddress,
                           decoration: InputDecoration(
+                            // Show a role-appropriate placeholder
                             hintText: _selectedRole == 'Admin'
                                 ? 'admin@waste.com'
                                 : 'collector@waste.com',
@@ -221,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen>
                         ),
                         const SizedBox(height: 14),
 
-                        // Password
+                        // ── Password field with show/hide toggle ──────
                         const Text('Password',
                           style: TextStyle(color: Colors.white54, fontSize: 12)),
                         const SizedBox(height: 6),
@@ -263,7 +274,7 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                         ),
 
-                        // Error
+                        // ── Inline error message ──────────────────────
                         if (_errorMessage != null) ...[
                           const SizedBox(height: 10),
                           Row(children: [
@@ -278,7 +289,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                         const SizedBox(height: 22),
 
-                        // Login button
+                        // ── Submit button ─────────────────────────────
                         SizedBox(
                           width: double.infinity,
                           height: 48,
@@ -309,7 +320,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                   const SizedBox(height: 24),
 
-                  // Demo credentials hint
+                  // ── Demo credentials hint card ─────────────────────
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(

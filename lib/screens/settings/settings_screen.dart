@@ -1,7 +1,10 @@
+// Settings screen — persists user preferences with SharedPreferences,
+// handles password change via Firebase, and provides logout.
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/firebase_auth_service.dart';
 import '../history/collection_history_screen.dart';
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -10,29 +13,32 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _pushNotifications = true;
-  bool _emailAlerts = false;
-  bool _autoRefresh = true;
-  double _alertThreshold = 80;
+  // ── Preference values (defaults match _loadPrefs fallbacks) ──
+  bool _pushNotifications      = true;
+  bool _emailAlerts            = false;
+  bool _autoRefresh            = true;
+  double _alertThreshold       = 80;   // % at which to trigger a push alert
   String _selectedRefreshInterval = '30s';
 
   @override
   void initState() {
     super.initState();
-    _loadPrefs();
+    _loadPrefs(); // restore previously saved settings on screen open
   }
 
+  // Read all stored preferences and update state
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _pushNotifications = prefs.getBool('push_notifications') ?? true;
-      _emailAlerts       = prefs.getBool('email_alerts') ?? false;
-      _autoRefresh       = prefs.getBool('auto_refresh') ?? true;
-      _alertThreshold    = prefs.getDouble('alert_threshold') ?? 80;
+      _pushNotifications       = prefs.getBool('push_notifications') ?? true;
+      _emailAlerts             = prefs.getBool('email_alerts') ?? false;
+      _autoRefresh             = prefs.getBool('auto_refresh') ?? true;
+      _alertThreshold          = prefs.getDouble('alert_threshold') ?? 80;
       _selectedRefreshInterval = prefs.getString('refresh_interval') ?? '30s';
     });
   }
 
+  // Persist the current in-memory state to SharedPreferences
   Future<void> _savePrefs() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('push_notifications', _pushNotifications);
@@ -56,10 +62,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildProfileCard(),
+            _buildProfileCard(),          // logged-in user info
             const SizedBox(height: 20),
             _buildSectionLabel('Notifications'),
             _buildSettingsCard([
+              // Toggle: enable/disable device push notifications
               _buildToggleTile(
                 'Push Notifications',
                 'Get alerts when bins are full',
@@ -77,6 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               _buildDivider(),
+              // Toggle: daily email summary (prompts for email address on enable)
               _buildToggleTile(
                 'Email Alerts',
                 'Receive daily summary via email',
@@ -101,7 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ]),
             const SizedBox(height: 16),
             _buildSectionLabel('Alert Threshold'),
-            _buildThresholdCard(),
+            _buildThresholdCard(), // slider controlling at what % alerts fire
             const SizedBox(height: 16),
             _buildSectionLabel('Data & Sync'),
             _buildSettingsCard([
@@ -118,34 +126,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               _buildDivider(),
-              _buildIntervalTile(),
+              _buildIntervalTile(), // dropdown for refresh interval
             ]),
             const SizedBox(height: 16),
             _buildSectionLabel('Account'),
             _buildSettingsCard([
               _buildTappableTile(
-                'Change Password',
-                '',
-                Icons.lock_outline,
-                const Color(0xFF4FC3F7),
+                'Change Password', '',
+                Icons.lock_outline, const Color(0xFF4FC3F7),
                 () => _showChangePasswordDialog(),
               ),
               _buildDivider(),
+              // Navigate to the full collection history screen
               _buildTappableTile(
-                'Collection History',
-                '',
-                Icons.history_outlined,
-                const Color(0xFF27AE60),
+                'Collection History', '',
+                Icons.history_outlined, const Color(0xFF27AE60),
                 () => Navigator.push(context,
                   MaterialPageRoute(
                     builder: (_) => const CollectionHistoryScreen())),
               ),
               _buildDivider(),
               _buildTappableTile(
-                'About App',
-                'v1.0.0',
-                Icons.info_outline,
-                Colors.white38,
+                'About App', 'v1.0.0',
+                Icons.info_outline, Colors.white38,
                 () => _showAboutDialog(),
               ),
             ]),
@@ -158,7 +161,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // ─── Profile Card ────────────────────────────────────────
+  // ── Profile Card ──────────────────────────────────────────
+  // Shows the logged-in user's avatar initial, name, email, and role badge.
+  // TODO: populate dynamically from FirebaseAuthService.currentUser
   Widget _buildProfileCard() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -168,6 +173,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         border: Border.all(color: const Color(0xFF4FC3F7).withOpacity(0.2)),
       ),
       child: Row(children: [
+        // Avatar circle with first-letter initial
         Container(
           width: 56, height: 56,
           decoration: BoxDecoration(
@@ -198,6 +204,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Text('admin@waste.com',
                   style: TextStyle(color: Colors.white38, fontSize: 12)),
               const SizedBox(height: 6),
+              // Role badge
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -217,7 +224,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // ─── Reusable Widgets ────────────────────────────────────
+  // ── Reusable Widgets ──────────────────────────────────────
+
+  // Small uppercase section label above each card group
   Widget _buildSectionLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8, left: 2),
@@ -230,6 +239,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Rounded card container wrapping a list of setting tiles
   Widget _buildSettingsCard(List<Widget> children) {
     return Container(
       decoration: BoxDecoration(
@@ -241,6 +251,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // A row with an icon, title/subtitle, and a Switch
   Widget _buildToggleTile(String title, String subtitle, IconData icon,
       Color color, bool value, ValueChanged<bool> onChanged) {
     return Padding(
@@ -273,6 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // A tappable row that navigates somewhere or opens a dialog
   Widget _buildTappableTile(String title, String trailing, IconData icon,
       Color color, VoidCallback onTap) {
     return InkWell(
@@ -304,6 +316,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Slider card for the overflow-alert threshold (50–100 %)
+  // Colour changes from green → amber → red as the threshold increases
   Widget _buildThresholdCard() {
     final color = _alertThreshold >= 80
         ? const Color(0xFFE74C3C)
@@ -327,6 +341,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: color, fontSize: 18, fontWeight: FontWeight.bold)),
         ]),
         const SizedBox(height: 10),
+        // Themed slider so the active track and thumb match the threshold colour
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: color,
@@ -339,18 +354,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _alertThreshold,
             min: 50, max: 100, divisions: 10,
             onChanged: (v) => setState(() => _alertThreshold = v),
-            onChangeEnd: (_) => _savePrefs(),
+            onChangeEnd: (_) => _savePrefs(), // save only when drag ends
           ),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: const [
-          Text('50%', style: TextStyle(color: Colors.white24, fontSize: 10)),
-          Text('75%', style: TextStyle(color: Colors.white24, fontSize: 10)),
+          Text('50%',  style: TextStyle(color: Colors.white24, fontSize: 10)),
+          Text('75%',  style: TextStyle(color: Colors.white24, fontSize: 10)),
           Text('100%', style: TextStyle(color: Colors.white24, fontSize: 10)),
         ]),
       ]),
     );
   }
 
+  // Dropdown tile for choosing how often the app polls for new data
   Widget _buildIntervalTile() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -391,12 +407,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // 1 px divider between setting tiles inside a card
   Widget _buildDivider() => Divider(
       height: 1,
       indent: 16,
       endIndent: 16,
       color: Colors.white.withOpacity(0.05));
 
+  // Full-width outlined logout button at the bottom of the screen
   Widget _buildLogoutButton() {
     return SizedBox(
       width: double.infinity,
@@ -413,9 +431,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           );
           if (confirmed == true && mounted) {
-          await FirebaseAuthService().logout();
-          Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
-        }
+            await FirebaseAuthService().logout();
+            // Remove all routes and go back to splash (which redirects to login)
+            Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+          }
         },
         icon: const Icon(Icons.logout, size: 16, color: Color(0xFFE74C3C)),
         label: const Text('Logout',
@@ -428,7 +447,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // ─── Dialogs ─────────────────────────────────────────────
+  // ── Dialogs ───────────────────────────────────────────────
+
+  // Ask for an email address before enabling email alerts
   Future<bool?> _showEmailDialog() {
     final controller = TextEditingController();
     return showDialog<bool>(
@@ -489,6 +510,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Three-field dialog: current password / new password / confirm password.
+  // Validates that passwords match and meet minimum length before calling Firebase.
   void _showChangePasswordDialog() {
     final currentCtrl = TextEditingController();
     final newCtrl     = TextEditingController();
@@ -498,6 +521,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
+        // StatefulBuilder allows the obscure toggles to update inside the dialog
         builder: (ctx, setD) => AlertDialog(
           backgroundColor: const Color(0xFF1A1A2E),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -554,6 +578,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Styled password text field with show/hide toggle
   Widget _passField(
       String hint, TextEditingController ctrl, bool obscure, VoidCallback toggle) {
     return TextField(
@@ -590,6 +615,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // About dialog with tech-stack chips
   void _showAboutDialog() {
     showDialog(
       context: context,
@@ -623,6 +649,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.6),
           ),
           const SizedBox(height: 16),
+          // Tech-stack badge chips
           Wrap(spacing: 8, children: [
             _chipInfo('Flutter'),
             _chipInfo('ThingSpeak'),
@@ -651,6 +678,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Small rounded info chip (used in the About dialog)
   Widget _chipInfo(String label) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -664,6 +692,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Generic confirm/cancel dialog used for logout (and other destructive actions)
   AlertDialog _buildConfirmDialog(
       String title, String message, String confirmText, Color color) {
     return AlertDialog(
@@ -693,6 +722,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Brief toast notification at the bottom of the screen
   void _showSnack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

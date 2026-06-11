@@ -1,15 +1,19 @@
+// Centralised theme and colour palette for the entire app.
+// Import AppTheme anywhere you need a consistent colour or text style.
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color primaryColor = Color(0xFF1A1A2E);
-  static const Color accentColor  = Color(0xFF4FC3F7);
-  static const Color fullColor    = Color(0xFFE74C3C);
-  static const Color fillingColor = Color(0xFFF39C12);
-  static const Color emptyColor   = Color(0xFF27AE60);
+  // ── Brand / status colours ──────────────────────────────
+  static const Color primaryColor = Color(0xFF1A1A2E); // dark navy card background
+  static const Color accentColor  = Color(0xFF4FC3F7); // sky-blue highlight
+  static const Color fullColor    = Color(0xFFE74C3C); // red  — bin ≥ 80 %
+  static const Color fillingColor = Color(0xFFF39C12); // amber — bin 50–79 %
+  static const Color emptyColor   = Color(0xFF27AE60); // green — bin < 50 %
 
+  // ── Dark theme (default) ─────────────────────────────────
   static ThemeData darkTheme = ThemeData(
     brightness: Brightness.dark,
-    scaffoldBackgroundColor: const Color(0xFF0F0F1A),
+    scaffoldBackgroundColor: const Color(0xFF0F0F1A), // near-black page bg
     primaryColor: primaryColor,
     colorScheme: const ColorScheme.dark(
       primary: accentColor,
@@ -27,6 +31,7 @@ class AppTheme {
         fontWeight: FontWeight.w600,
       ),
     ),
+    // Cards use a subtle border instead of elevation shadows
     cardTheme: CardThemeData(
       color: const Color(0xFF1A1A2E),
       elevation: 0,
@@ -36,13 +41,14 @@ class AppTheme {
       ),
     ),
     textTheme: const TextTheme(
-      titleLarge:  TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-      titleMedium: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+      titleLarge:  TextStyle(color: Colors.white,   fontSize: 20, fontWeight: FontWeight.bold),
+      titleMedium: TextStyle(color: Colors.white,   fontSize: 16, fontWeight: FontWeight.w600),
       bodyMedium:  TextStyle(color: Colors.white70, fontSize: 14),
       bodySmall:   TextStyle(color: Colors.white54, fontSize: 12),
     ),
   );
 
+  // ── Light theme (available, not active by default) ────────
   static ThemeData lightTheme = ThemeData(
     brightness: Brightness.light,
     scaffoldBackgroundColor: const Color(0xFFF4F6FB),

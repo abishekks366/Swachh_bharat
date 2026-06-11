@@ -1,5 +1,9 @@
+// Main shell of the app after login.
+// Hosts a BottomNavigationBar that switches between 5 tabs:
+// Home (bin list) | Map | Analytics | Alerts | Settings
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../providers/bin_provider.dart';
 import '../../models/bin_model.dart';
 import '../../core/theme/app_theme.dart';
@@ -17,12 +21,13 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _currentIndex = 0;
+  int _currentIndex = 0; // index of the active bottom-nav tab
 
   @override
   void initState() {
     super.initState();
     print('[Dashboard] initState called — loading bins');
+    // Use microtask so the widget tree is fully built before calling Provider
     Future.microtask(() {
       context.read<BinProvider>().startRealtimeStream();
     });
@@ -30,6 +35,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   void dispose() {
+    // Stop the Firestore stream and ThingSpeak timer when the screen is removed
     context.read<BinProvider>().stopStreams();
     super.dispose();
   }
@@ -41,46 +47,56 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Swachh Bharat'),
         backgroundColor: const Color(0xFF1A1A2E),
-        automaticallyImplyLeading: false,
+        automaticallyImplyLeading: false, // no back arrow on the main screen
         actions: [
+          // Live / Cached badge — green when ThingSpeak data is flowing
           Consumer<BinProvider>(
-      builder: (context, provider, _) => Container(
-        margin: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: provider.isLiveData
-              ? const Color(0xFF27AE60).withOpacity(0.15)
-              : const Color(0xFFF39C12).withOpacity(0.15),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 6, height: 6,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: provider.isLiveData
-                  ? const Color(0xFF27AE60)
-                  : const Color(0xFFF39C12),
+            builder: (context, provider, _) => Container(
+              margin: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: provider.isLiveData
+                    ? const Color(0xFF27AE60).withOpacity(0.15)
+                    : const Color(0xFFF39C12).withOpacity(0.15),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                // Pulsing status dot
+                Container(
+                  width: 6, height: 6,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: provider.isLiveData
+                        ? const Color(0xFF27AE60)
+                        : const Color(0xFFF39C12),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  provider.isLiveData ? 'Live' : 'Cached',
+                  style: TextStyle(
+                    color: provider.isLiveData
+                        ? const Color(0xFF27AE60)
+                        : const Color(0xFFF39C12),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ]),
             ),
           ),
-          const SizedBox(width: 4),
-          Text(
-            provider.isLiveData ? 'Live' : 'Cached',
-            style: TextStyle(
-              color: provider.isLiveData
-                  ? const Color(0xFF27AE60)
-                  : const Color(0xFFF39C12),
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
+          // WhatsApp quick-contact button
+          IconButton(
+            icon: const Icon(Icons.chat_outlined, color: Color(0xFF25D366)),
+            tooltip: 'WhatsApp Support',
+            onPressed: _openWhatsApp,
           ),
-        ]),
-      ),
-    ),
+          // Quick-navigate to Alerts tab
           IconButton(
             icon: const Icon(Icons.notifications_outlined, color: Colors.white70),
             onPressed: () => setState(() => _currentIndex = 3),
           ),
+          // Manual refresh triggers a ThingSpeak sync
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white70),
             onPressed: () => context.read<BinProvider>().loadBins(),
@@ -92,9 +108,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  // Opens WhatsApp chat with the support number.
+  // wa.me links work on both mobile (app) and web (web.whatsapp.com).
+  Future<void> _openWhatsApp() async {
+    final uri = Uri.parse('https://wa.me/917418563309');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open WhatsApp'),
+            backgroundColor: Color(0xFF1A1A2E),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  // Render the correct screen for the selected tab index
   Widget _buildBody() {
     switch (_currentIndex) {
       case 0:
+        // Home — shows summary cards + scrollable bin list
         return Consumer<BinProvider>(
           builder: (context, provider, _) {
             if (provider.isLoading) {
@@ -122,14 +157,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
           },
         );
-        case 1:
-          return const MapScreen();
-        case 2:
-          return const AnalyticsScreen();
-        case 3:
-          return const NotificationsScreen();
-        case 4:
-          return const SettingsScreen();
+      case 1: return const MapScreen();
+      case 2: return const AnalyticsScreen();
+      case 3: return const NotificationsScreen();
+      case 4: return const SettingsScreen();
       default:
         const labels = ['', 'Map', 'Analytics', '', 'Settings'];
         return Center(
@@ -141,6 +172,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  // ── Summary cards (Total / Full / Filling / Empty) ──────
   Widget _buildSummaryCards(BinProvider provider) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,6 +195,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  // Single coloured stat card widget
   Widget _statCard(String label, String value, IconData icon, Color color) {
     return Expanded(
       child: Container(
@@ -203,6 +236,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600));
   }
 
+  // Non-scrollable list embedded inside the outer SingleChildScrollView
   Widget _buildBinList(List<BinModel> bins) {
     return ListView.separated(
       shrinkWrap: true,
@@ -213,6 +247,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  // Card showing bin ID, location, status badge, fill progress bar and last-emptied time
   Widget _buildBinCard(BinModel bin) {
     final color = bin.fillLevel >= 80
         ? AppTheme.fullColor
@@ -233,6 +268,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           border: Border.all(color: Colors.white.withOpacity(0.06)),
         ),
         child: Column(children: [
+          // Top row: icon | bin info | status badge
           Row(children: [
             Container(
               width: 36, height: 36,
@@ -257,6 +293,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
+            // Coloured status pill
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -269,6 +306,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ]),
           const SizedBox(height: 10),
+          // Fill progress bar + percentage label
           Row(children: [
             Expanded(
               child: ClipRRect(
@@ -287,6 +325,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     color: color, fontSize: 12, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: 6),
+          // Last-emptied timestamp
           Row(children: [
             const Icon(Icons.access_time, color: Colors.white24, size: 11),
             const SizedBox(width: 4),
@@ -298,6 +337,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  // Convert a DateTime to a human-readable "X ago" string
   String _timeAgo(DateTime time) {
     final diff = DateTime.now().difference(time);
     if (diff.inMinutes < 60) return 'Emptied ${diff.inMinutes}m ago';
