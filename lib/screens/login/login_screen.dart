@@ -18,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen>
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading       = false;
+  bool _showPassword    = false;
   String _selectedRole  = 'Admin';
   String? _errorMessage;
 
@@ -58,6 +59,18 @@ class _LoginScreenState extends State<LoginScreen>
     _passwordController.dispose();
     _fadeController.dispose();
     super.dispose();
+  }
+
+  void _next() {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      setState(() => _errorMessage = 'Please enter your email');
+      return;
+    }
+    setState(() {
+      _showPassword = true;
+      _errorMessage = null;
+    });
   }
 
   // Validate inputs, call Firebase auth, then navigate to DashboardScreen.
@@ -158,6 +171,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 onTap: () => setState(() {
                                   _selectedRole = role;
                                   _errorMessage = null;
+                                  _showPassword = false;
                                   _emailController.clear();
                                   _passwordController.clear();
                                 }),
@@ -197,82 +211,99 @@ class _LoginScreenState extends State<LoginScreen>
                         const SizedBox(height: 20),
 
                         // ── Email field ───────────────────────────────
-                        const Text('Email',
-                          style: TextStyle(color: Colors.white54, fontSize: 12)),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: _emailController,
-                          style: const TextStyle(color: Colors.white, fontSize: 14),
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: InputDecoration(
-                            // Show a role-appropriate placeholder
-                            hintText: _selectedRole == 'Admin'
-                                ? 'admin@waste.com'
-                                : 'collector@waste.com',
-                            hintStyle: const TextStyle(color: Colors.white24, fontSize: 13),
-                            prefixIcon: const Icon(Icons.email_outlined,
-                                color: Colors.white38, size: 18),
-                            filled: true,
-                            fillColor: const Color(0xFF0F0F1A),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                        if (!_showPassword) ...[
+                          const Text('Email',
+                            style: TextStyle(color: Colors.white54, fontSize: 12)),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _emailController,
+                            style: const TextStyle(color: Colors.white, fontSize: 14),
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            onSubmitted: (_) => _next(),
+                            decoration: InputDecoration(
+                              // Show a role-appropriate placeholder
+                              hintText: _selectedRole == 'Admin'
+                                  ? 'admin@waste.com'
+                                  : 'collector@waste.com',
+                              hintStyle: const TextStyle(color: Colors.white24, fontSize: 13),
+                              prefixIcon: const Icon(Icons.email_outlined,
+                                  color: Colors.white38, size: 18),
+                              filled: true,
+                              fillColor: const Color(0xFF0F0F1A),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFF4FC3F7)),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 14),
                             ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: Color(0xFF4FC3F7)),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 14),
                           ),
-                        ),
-                        const SizedBox(height: 14),
+                        ],
 
                         // ── Password field with show/hide toggle ──────
-                        const Text('Password',
-                          style: TextStyle(color: Colors.white54, fontSize: 12)),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          style: const TextStyle(color: Colors.white, fontSize: 14),
-                          decoration: InputDecoration(
-                            hintText: '••••••••',
-                            hintStyle: const TextStyle(color: Colors.white24),
-                            prefixIcon: const Icon(Icons.lock_outline,
-                                color: Colors.white38, size: 18),
-                            suffixIcon: GestureDetector(
-                              onTap: () => setState(
-                                      () => _obscurePassword = !_obscurePassword),
-                              child: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: Colors.white38, size: 18,
+                        if (_showPassword) ...[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Password',
+                                style: TextStyle(color: Colors.white54, fontSize: 12)),
+                              GestureDetector(
+                                onTap: () => setState(() => _showPassword = false),
+                                child: const Text('Change email',
+                                  style: TextStyle(color: Color(0xFF4FC3F7), fontSize: 11)),
                               ),
-                            ),
-                            filled: true,
-                            fillColor: const Color(0xFF0F0F1A),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: Color(0xFF4FC3F7)),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 14),
+                            ],
                           ),
-                        ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            style: const TextStyle(color: Colors.white, fontSize: 14),
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _login(),
+                            decoration: InputDecoration(
+                              hintText: '••••••••',
+                              hintStyle: const TextStyle(color: Colors.white24),
+                              prefixIcon: const Icon(Icons.lock_outline,
+                                  color: Colors.white38, size: 18),
+                              suffixIcon: GestureDetector(
+                                onTap: () => setState(
+                                        () => _obscurePassword = !_obscurePassword),
+                                child: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  color: Colors.white38, size: 18,
+                                ),
+                              ),
+                              filled: true,
+                              fillColor: const Color(0xFF0F0F1A),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFF4FC3F7)),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 14),
+                            ),
+                          ),
+                        ],
 
                         // ── Inline error message ──────────────────────
                         if (_errorMessage != null) ...[
@@ -294,7 +325,7 @@ class _LoginScreenState extends State<LoginScreen>
                           width: double.infinity,
                           height: 48,
                           child: ElevatedButton(
-                            onPressed: _isLoading ? null : _login,
+                            onPressed: _isLoading ? null : (_showPassword ? _login : _next),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF4FC3F7),
                               foregroundColor: const Color(0xFF0F0F1A),
@@ -308,7 +339,7 @@ class _LoginScreenState extends State<LoginScreen>
                                     child: CircularProgressIndicator(
                                         strokeWidth: 2,
                                         color: Color(0xFF0F0F1A)))
-                                : Text('Login as $_selectedRole',
+                                : Text(_showPassword ? 'Login as $_selectedRole' : 'Next',
                                     style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 14)),
